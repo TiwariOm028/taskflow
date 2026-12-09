@@ -1,0 +1,61 @@
+# Local development dependencies (and an optional full stack with `--profile app`).
+#   docker compose up -d                 → Postgres + Redis for `pnpm dev`
+#   docker compose --profile app up -d   → also builds and runs the API and web containers
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: taskflow
+      POSTGRES_PASSWORD: taskflow
+      POSTGRES_DB: taskflow
+    ports: ['5432:5432']
+    volumes:
+      [
+        pgdata:/var/lib/postgresql/data,
+        ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro,
+      ]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U taskflow']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+
+  migrate:
+    profiles: [app]
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    command: ['node', 'dist/migrate.js']
+    environment:
+      DATABASE_URL: postgresql://taskflow:taskflow@postgres:5432/taskflow
+      JWT_ACCESS_SECRET: local-compose-secret-change-me-0123456789
+    depends_on: { postgres: { condition: service_healthy } }
+
+  api:
+    profiles: [app]
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://taskflow:taskflow@postgres:5432/taskflow
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: local-compose-secret-change-me-0123456789
+      WEB_ORIGIN: http://localhost:8080
+      APP_URL: http://localhost:8080
+      COOKIE_SECURE: 'false' # plain http on localhost only
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    volumes: [uploads:/app/uploads]
+
+  web:
+    profiles: [app]
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports: ['8080:80']
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  uploads:

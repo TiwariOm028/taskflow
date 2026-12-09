@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+apps/api/uploads
+playwright-report
+test-results
+*.log
+.DS_Store
+!apps/api/.env.test
+apps/api/uploads-test
+apps/web/e2e/screenshots

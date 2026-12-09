@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+apps/api/prisma/migrations
+apps/api/uploads
+playwright-report
+test-results
+apps/api/drizzle
+apps/web/e2e/screenshots
